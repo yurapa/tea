@@ -7,6 +7,49 @@ import { SERVER_URL } from '@/lib/constants';
 import { formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
+const StripeForm = ({ priceInCents, orderId }: { priceInCents: number; orderId: string }) => {
+  const stripe = useStripe();
+  const elements = useElements();
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string>();
+  const [email, setEmail] = useState<string>();
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (stripe == null || elements == null || email == null) return;
+    setIsLoading(true);
+    stripe
+      .confirmPayment({
+        elements,
+        confirmParams: {
+          return_url: `${SERVER_URL}/order/${orderId}/stripe-payment-success`,
+        },
+      })
+      .then(({ error }) => {
+        if (error?.type === 'card_error' || error?.type === 'validation_error') {
+          setErrorMessage(error?.message);
+        } else {
+          setErrorMessage('An unknown error occurred');
+        }
+      })
+      .finally(() => setIsLoading(false));
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="text-xl">Stripe Checkout</div>
+      {errorMessage && <div className="text-destructive">{errorMessage}</div>}
+      <PaymentElement />
+      <div>
+        <LinkAuthenticationElement onChange={(e) => setEmail(e.value.email)} />
+      </div>
+      <Button className="w-full" size="lg" disabled={stripe == null || elements == null || isLoading}>
+        {isLoading ? 'Purchasing...' : `Purchase ${formatCurrency(priceInCents / 100)}`}
+      </Button>
+    </form>
+  );
+};
+
 const StripePayment = ({
   priceInCents,
   orderId,
@@ -19,49 +62,6 @@ const StripePayment = ({
   const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY as string);
   const { theme, systemTheme } = useTheme();
 
-  const StripeForm = () => {
-    const stripe = useStripe();
-    const elements = useElements();
-    const [isLoading, setIsLoading] = useState(false);
-    const [errorMessage, setErrorMessage] = useState<string>();
-    const [email, setEmail] = useState<string>();
-
-    async function handleSubmit(e: FormEvent) {
-      e.preventDefault();
-      if (stripe == null || elements == null || email == null) return;
-      setIsLoading(true);
-      stripe
-        .confirmPayment({
-          elements,
-          confirmParams: {
-            return_url: `${SERVER_URL}/order/${orderId}/stripe-payment-success`,
-          },
-        })
-        .then(({ error }) => {
-          if (error?.type === 'card_error' || error?.type === 'validation_error') {
-            setErrorMessage(error?.message);
-          } else {
-            setErrorMessage('An unknown error occurred');
-          }
-        })
-        .finally(() => setIsLoading(false));
-    }
-
-    return (
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="text-xl">Stripe Checkout</div>
-        {errorMessage && <div className="text-destructive">{errorMessage}</div>}
-        <PaymentElement />
-        <div>
-          <LinkAuthenticationElement onChange={(e) => setEmail(e.value.email)} />
-        </div>
-        <Button className="w-full" size="lg" disabled={stripe == null || elements == null || isLoading}>
-          {isLoading ? 'Purchasing...' : `Purchase ${formatCurrency(priceInCents / 100)}`}
-        </Button>
-      </form>
-    );
-  };
-
   return (
     <Elements
       options={{
@@ -73,7 +73,7 @@ const StripePayment = ({
       }}
       stripe={stripePromise}
     >
-      <StripeForm />
+      <StripeForm priceInCents={priceInCents} orderId={orderId} />
     </Elements>
   );
 };

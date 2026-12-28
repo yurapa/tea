@@ -3,24 +3,20 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaNeon } from '@prisma/adapter-neon';
 import { neonConfig } from '@neondatabase/serverless';
 
-// Sets up WebSocket connections, which enables Neon to use WebSocket communication.
-neonConfig.webSocketConstructor = ws;
-const connectionString = `${process.env.DATABASE_URL}`;
+const globalForPrisma = globalThis as unknown as {
+  prisma?: ReturnType<typeof createPrismaClient>;
+};
 
-const adapter = new PrismaNeon({ connectionString });
-const basePrisma = new PrismaClient({ adapter });
-
-// Extends the PrismaClient with a custom result transformer to convert the price and rating fields to strings.
-export const prisma = basePrisma.$extends({
+const prismaResultExtensions = {
   result: {
     product: {
       price: {
-        compute(product) {
+        compute(product: { price: { toString(): string } }) {
           return product.price.toString();
         },
       },
       rating: {
-        compute(product) {
+        compute(product: { rating: { toString(): string } }) {
           return product.rating.toString();
         },
       },
@@ -28,25 +24,25 @@ export const prisma = basePrisma.$extends({
     cart: {
       itemsPrice: {
         needs: { itemsPrice: true },
-        compute(cart) {
+        compute(cart: { itemsPrice: { toString(): string } }) {
           return cart.itemsPrice.toString();
         },
       },
       shippingPrice: {
         needs: { shippingPrice: true },
-        compute(cart) {
+        compute(cart: { shippingPrice: { toString(): string } }) {
           return cart.shippingPrice.toString();
         },
       },
       taxPrice: {
         needs: { taxPrice: true },
-        compute(cart) {
+        compute(cart: { taxPrice: { toString(): string } }) {
           return cart.taxPrice.toString();
         },
       },
       totalPrice: {
         needs: { totalPrice: true },
-        compute(cart) {
+        compute(cart: { totalPrice: { toString(): string } }) {
           return cart.totalPrice.toString();
         },
       },
@@ -54,35 +50,72 @@ export const prisma = basePrisma.$extends({
     order: {
       itemsPrice: {
         needs: { itemsPrice: true },
-        compute(cart) {
-          return cart.itemsPrice.toString();
+        compute(order: { itemsPrice: { toString(): string } }) {
+          return order.itemsPrice.toString();
         },
       },
       shippingPrice: {
         needs: { shippingPrice: true },
-        compute(cart) {
-          return cart.shippingPrice.toString();
+        compute(order: { shippingPrice: { toString(): string } }) {
+          return order.shippingPrice.toString();
         },
       },
       taxPrice: {
         needs: { taxPrice: true },
-        compute(cart) {
-          return cart.taxPrice.toString();
+        compute(order: { taxPrice: { toString(): string } }) {
+          return order.taxPrice.toString();
         },
       },
       totalPrice: {
         needs: { totalPrice: true },
-        compute(cart) {
-          return cart.totalPrice.toString();
+        compute(order: { totalPrice: { toString(): string } }) {
+          return order.totalPrice.toString();
         },
       },
     },
     orderItem: {
       price: {
-        compute(cart) {
-          return cart.price.toString();
+        compute(orderItem: { price: { toString(): string } }) {
+          return orderItem.price.toString();
         },
       },
     },
   },
-}) as any;
+} as const;
+
+function getDatabaseUrl(): string {
+  const connectionString = process.env.DATABASE_URL?.trim();
+
+  if (!connectionString || connectionString === 'undefined') {
+    throw new Error('DATABASE_URL is not set');
+  }
+
+  return connectionString;
+}
+
+function createBasePrismaClient(): PrismaClient {
+  const connectionString = getDatabaseUrl();
+
+  // Edge runtimes cannot open TCP sockets, so keep the Neon serverless adapter there.
+  // Vercel Node.js functions and local Node can use Prisma's TCP connector, including
+  // against Neon. The WebSocket adapter throws non-Error Event objects on failure,
+  // which Next.js surfaces as a generic server-side exception on every DB-backed route.
+  if (process.env.NEXT_RUNTIME === 'edge') {
+    neonConfig.webSocketConstructor = ws;
+    const adapter = new PrismaNeon({ connectionString });
+    return new PrismaClient({ adapter });
+  }
+
+  return new PrismaClient();
+}
+
+function createPrismaClient() {
+  return createBasePrismaClient().$extends(prismaResultExtensions);
+}
+
+// Extends the PrismaClient with a custom result transformer to convert the price and rating fields to strings.
+export const prisma = (globalForPrisma.prisma ?? createPrismaClient()) as any;
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForPrisma.prisma = prisma;
+}

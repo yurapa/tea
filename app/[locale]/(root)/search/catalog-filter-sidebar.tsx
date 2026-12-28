@@ -30,7 +30,7 @@ const CatalogFilterSidebar = ({
   sort: string;
   q: string;
   page: string;
-  categories: { category: string; _count: { _all: number } }[];
+  categories: { category: string; _count: number }[];
 }) => {
   const buildUrl = (overrides: Record<string, string>) => {
     const params = { q, category, price, rating, sort, page, ...overrides };

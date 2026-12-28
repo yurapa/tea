@@ -14,6 +14,13 @@ import { Order } from '@/types';
 import StripePayment from './stripe-payment';
 import { MarkAsPaidButton, MarkAsDeliveredButton } from './order-action-buttons';
 
+function PrintLoadingState() {
+  const [{ isPending, isRejected }] = usePayPalScriptReducer();
+  if (isPending) return 'Loading PayPal...';
+  if (isRejected) return 'Error in loading PayPal.';
+  return null;
+}
+
 const OrderDetailsTable = ({
   order,
   paypalClientId,
@@ -31,13 +38,6 @@ const OrderDetailsTable = ({
   } = order;
 
   const { toast } = useToast();
-
-  function PrintLoadingState() {
-    const [{ isPending, isRejected }] = usePayPalScriptReducer();
-    if (isPending) return 'Loading PayPal...';
-    if (isRejected) return 'Error in loading PayPal.';
-    return null;
-  }
 
   const handleCreatePayPalOrder = async () => {
     const res = await createPayPalOrder(order.id);

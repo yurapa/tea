@@ -2,6 +2,10 @@ import { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ['@prisma/client', 'prisma'],
+  outputFileTracingIncludes: {
+    '/*': ['./node_modules/.prisma/client/**/*', './node_modules/@prisma/client/**/*'],
+  },
   images: {
     remotePatterns: [
       {

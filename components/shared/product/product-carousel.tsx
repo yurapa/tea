@@ -47,10 +47,11 @@ const ProductCarousel = () => {
 
   useEffect(() => {
     if (!api) return;
-    setCurrent(api.selectedScrollSnap());
     const onSelect = () => setCurrent(api.selectedScrollSnap());
     api.on('select', onSelect);
+    const frame = requestAnimationFrame(onSelect);
     return () => {
+      cancelAnimationFrame(frame);
       api.off('select', onSelect);
     };
   }, [api]);

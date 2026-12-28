@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 const CartPage = async () => {
-  const cart = await getMyCart();
+  const cart = await getMyCart().catch(() => undefined);
 
   return <CartTable cart={cart} />;
 };

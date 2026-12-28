@@ -34,8 +34,11 @@ const SearchPage = async (props: {
   } = await props.searchParams;
 
   const [products, categories, cart] = await Promise.all([
-    getAllProducts({ category, query: q, price, rating, page: Number(page), sort }),
-    getAllCategories(),
+    getAllProducts({ category, query: q, price, rating, page: Number(page), sort }).catch(() => ({
+      data: [],
+      totalPages: 1,
+    })),
+    getAllCategories().catch(() => []),
     getMyCart().catch(() => undefined),
   ]);
 
