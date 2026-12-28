@@ -6,6 +6,7 @@ import { getTranslations } from 'next-intl/server';
 import { auth } from '@/auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import SignUpForm from './sign-up-form';
+import { getSafeCallbackUrl } from '@/lib/safe-redirect';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Auth');
@@ -25,7 +26,7 @@ const SignUpPage = async (props: {
   const session = await auth();
 
   if (session) {
-    return redirect(callbackUrl || '/');
+    return redirect(getSafeCallbackUrl(callbackUrl));
   }
 
   return (

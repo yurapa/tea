@@ -1,11 +1,18 @@
 const encoder = new TextEncoder();
-const key = new TextEncoder().encode(process.env.ENCRYPTION_KEY); // Retrieve key from env var
+
+function getEncryptionKey() {
+  const secret = process.env.ENCRYPTION_KEY;
+  if (!secret) {
+    throw new Error('ENCRYPTION_KEY is not set');
+  }
+  return encoder.encode(secret);
+}
 
 // Hash function with key-based encryption
 export const hash = async (plainPassword: string): Promise<string> => {
   const passwordData = encoder.encode(plainPassword);
 
-  const cryptoKey = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: { name: 'SHA-256' } }, false, [
+  const cryptoKey = await crypto.subtle.importKey('raw', getEncryptionKey(), { name: 'HMAC', hash: { name: 'SHA-256' } }, false, [
     'sign',
     'verify',
   ]);

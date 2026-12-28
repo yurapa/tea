@@ -51,7 +51,7 @@ export const cartItemSchema = z.object({
   productId: z.string().min(1, 'Product is required'),
   name: z.string().min(1, 'Name is required'),
   slug: z.string().min(1, 'Slug is required'),
-  qty: z.number().int().nonnegative('Quantity must be a non-negative number'),
+  qty: z.number().int().positive('Quantity must be a positive number'),
   image: z.string().min(1, 'Image is required'),
   price: currency,
 });
@@ -120,7 +120,7 @@ export const updateProfileSchema = z.object({
 
 export const updateUserSchema = updateProfileSchema.extend({
   id: z.string().min(1, 'Id is required'),
-  role: z.string().min(1, 'Role is required'),
+  role: z.enum(['admin', 'editor', 'user']),
 });
 
 export const insertReviewSchema = z.object({

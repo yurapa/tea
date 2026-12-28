@@ -9,6 +9,7 @@ import { authConfig } from '@/auth.config';
 import { prisma } from '@/db/prisma';
 import { compare } from '@/lib/encrypt';
 import { sendLoginWelcome, sendRegisterWelcome } from '@/email';
+import { consumeRateLimit } from '@/lib/rate-limit';
 
 export const config = {
   trustHost: true,
@@ -27,8 +28,18 @@ export const config = {
         email: { type: 'email' },
         password: { type: 'password' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         if (credentials == null) return null;
+
+        const email = String(credentials.email || '').toLowerCase();
+        const ip =
+          request?.headers?.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+          request?.headers?.get('x-real-ip') ||
+          'unknown';
+
+        if (!consumeRateLimit(`signin:${ip}:${email}`, 10, 15 * 60 * 1000)) {
+          return null;
+        }
 
         // Find user in database
         const user = await prisma.user.findFirst({

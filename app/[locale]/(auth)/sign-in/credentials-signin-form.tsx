@@ -10,6 +10,7 @@ import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { signInWithCredentials } from '@/lib/actions/user.actions';
 import { useSearchParams } from 'next/navigation';
+import { getSafeCallbackUrl } from '@/lib/safe-redirect';
 
 const SignInButton = () => {
   const t = useTranslations('Auth');
@@ -29,7 +30,7 @@ const CredentialsSignInForm = () => {
   });
 
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/';
+  const callbackUrl = getSafeCallbackUrl(searchParams.get('callbackUrl'));
 
   return (
     <form action={action}>

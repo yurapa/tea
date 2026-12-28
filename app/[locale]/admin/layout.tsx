@@ -6,8 +6,17 @@ import { APP_NAME } from '@/lib/constants';
 import Menu from '@/components/shared/header/menu';
 import AdminSearch from '@/components/shared/admin/admin-search';
 import MainNav from './main-nav';
+import { auth } from '@/auth';
+import { redirect } from 'next/navigation';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const session = await auth();
+  const role = session?.user?.role;
+
+  if (role !== 'admin' && role !== 'editor') {
+    redirect('/');
+  }
+
   return (
     <>
       <div className="flex flex-col">

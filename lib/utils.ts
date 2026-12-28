@@ -34,9 +34,11 @@ export function formatError(error: any): string {
     // Handle Prisma error
     const field = error.meta?.target ? error.meta.target[0] : 'Field';
     return `${field.charAt(0).toUpperCase() + field.slice(1)} already exists`;
+  } else if (typeof error?.message === 'string' && error.message.startsWith('Invalid `')) {
+    console.error(error);
+    return 'Something went wrong. Please try again.';
   } else {
-    // Handle other errors
-    return typeof error.message === 'string' ? error.message : JSON.stringify(error.message);
+    return typeof error.message === 'string' ? error.message : 'Something went wrong. Please try again.';
   }
 }
 
