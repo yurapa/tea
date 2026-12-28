@@ -40,13 +40,23 @@ export async function addItemToCart(data: CartItem) {
     const cart = await getMyCart();
 
     // Parse and validate item
-    const item = cartItemSchema.parse(data);
+    const parsedItem = cartItemSchema.parse(data);
 
     // Find product in database
     const product = await prisma.product.findFirst({
-      where: { id: item.productId },
+      where: { id: parsedItem.productId },
     });
     if (!product) throw new Error('Product not found');
+
+    // Never trust client-supplied price, name, slug, or image.
+    const item = {
+      productId: product.id,
+      name: product.name,
+      slug: product.slug,
+      qty: parsedItem.qty,
+      image: product.images[0],
+      price: product.price.toString(),
+    };
 
     if (!cart) {
       // Create new cart object

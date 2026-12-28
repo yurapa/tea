@@ -21,6 +21,8 @@ const PRIVATE_PAGE_TYPES = [
   'place-order',
 ];
 
+const isStaffRole = (role?: string | null) => role === 'admin' || role === 'editor';
+
 const isPrivatePath = (pathname: string): boolean => {
   const pathWithoutLocale = pathname.replace(/^\/(en|el|uk|ru)/, '');
 
@@ -36,14 +38,29 @@ export default auth((req) => {
   if (isPrivatePath(pathname) && !req.auth) {
     const locale = getLocale(pathname);
     const signInUrl = new URL(`/${locale}/sign-in`, req.nextUrl);
-    signInUrl.searchParams.set('callbackUrl', req.nextUrl.href);
+    signInUrl.searchParams.set('callbackUrl', `${pathname}${req.nextUrl.search}`);
     return NextResponse.redirect(signInUrl);
+  }
+
+  const pathWithoutLocale = pathname.replace(/^\/(en|el|uk|ru)/, '') || '/';
+  if (
+    (pathWithoutLocale === '/admin' || pathWithoutLocale.startsWith('/admin/')) &&
+    !isStaffRole(req.auth?.user?.role)
+  ) {
+    const locale = getLocale(pathname);
+    return NextResponse.redirect(new URL(locale === 'en' ? '/' : `/${locale}`, req.nextUrl));
   }
 
   const response = intlMiddleware(req);
 
   if (!req.cookies.get('sessionCartId')) {
-    response.cookies.set('sessionCartId', crypto.randomUUID());
+    response.cookies.set('sessionCartId', crypto.randomUUID(), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 30,
+    });
   }
 
   return response;

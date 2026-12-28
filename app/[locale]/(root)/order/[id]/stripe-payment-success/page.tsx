@@ -5,6 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 
 import { getOrderById } from '@/lib/actions/order.actions';
 import { Button } from '@/components/ui/button';
+import { auth } from '@/auth';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
 
@@ -18,9 +19,10 @@ const SuccessPage = async (props: {
 }) => {
   const { id } = await props.params;
   const { payment_intent: paymentIntentId } = await props.searchParams;
+  const session = await auth();
   const order = await getOrderById(id);
 
-  if (!order) notFound();
+  if (!session?.user?.id || !order) notFound();
 
   // Retrieve the payment intent
   const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);

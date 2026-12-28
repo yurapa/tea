@@ -5,6 +5,7 @@ import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
+import { getSafeCallbackUrl } from '@/lib/safe-redirect';
 
 import { signUp } from '@/lib/actions/user.actions';
 import { signUpDefaultValues } from '@/lib/default-values';
@@ -30,7 +31,7 @@ const SignUpForm = () => {
   });
 
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl') || '/';
+  const callbackUrl = getSafeCallbackUrl(searchParams.get('callbackUrl'));
 
   return (
     <form action={action}>

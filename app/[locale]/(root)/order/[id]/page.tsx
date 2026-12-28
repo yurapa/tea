@@ -22,6 +22,7 @@ const OrderDetailsPage = async (props: {
   if (!order) notFound();
 
   const session = await auth();
+  if (!session?.user?.id) notFound();
 
   let client_secret = null;
 

@@ -8,6 +8,7 @@ import { prisma } from '@/db/prisma';
 import { convertToPlainObject, formatError } from '@/lib/utils';
 import { LATEST_PRODUCTS_LIMIT, PAGE_SIZE } from '@/lib/constants';
 import { insertProductSchema, updateProductSchema } from '@/lib//validator';
+import { requireStaff } from '@/lib/auth-guard';
 
 export async function getLatestProducts() {
   const data = await prisma.product.findMany({
@@ -27,6 +28,8 @@ export async function getProductBySlug(slug: string) {
 }
 
 export async function getProductById(productId: string) {
+  await requireStaff();
+
   const data = await prisma.product.findFirst({
     where: { id: productId },
   });
@@ -118,6 +121,7 @@ export async function getAllProducts({
 
 export async function deleteProduct(id: string) {
   try {
+    await requireStaff();
     const productExists = await prisma.product.findFirst({
       where: { id },
     });
@@ -139,6 +143,7 @@ export async function deleteProduct(id: string) {
 
 export async function createProduct(data: z.infer<typeof insertProductSchema>) {
   try {
+    await requireStaff();
     // Validate and create product
     const product = insertProductSchema.parse(data);
     await prisma.product.create({ data: product });
@@ -156,6 +161,7 @@ export async function createProduct(data: z.infer<typeof insertProductSchema>) {
 
 export async function updateProduct(data: z.infer<typeof updateProductSchema>) {
   try {
+    await requireStaff();
     // Validate and find product
     const product = updateProductSchema.parse(data);
     const productExists = await prisma.product.findFirst({
