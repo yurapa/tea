@@ -4,6 +4,8 @@ import { Metadata } from 'next';
 import { auth } from '@/auth';
 import { formatId } from '@/lib/utils';
 import { getAllUsers, deleteUser } from '@/lib/actions/user.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import Pagination from '@/components/shared/pagination';
@@ -22,12 +24,19 @@ const AdminUserPage = async (props: {
   }>;
 }) => {
   const { page = '1', query: searchText } = await props.searchParams;
-  const users = await getAllUsers({ page: Number(page), query: searchText });
-  const session = await auth();
+  const usersResult = await safeQuery(
+    () => getAllUsers({ page: Number(page), query: searchText }),
+    { data: [], totalPages: 1 },
+    'Failed to load admin users'
+  );
+  const users = usersResult.data;
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for admin users');
+  const session = sessionResult.data;
   const isAdmin = session?.user.role === 'admin';
 
   return (
     <div className="space-y-2">
+      <DbUnavailableMarker show={usersResult.dbUnavailable || sessionResult.dbUnavailable} />
       <div className="flex items-center gap-3">
         <h1 className="h2-bold">Users</h1>
         {searchText && (

@@ -4,6 +4,8 @@ import { BadgeEuro, Barcode, CreditCard, Users } from 'lucide-react';
 
 import { auth } from '@/auth';
 import { getOrderSummary } from '@/lib/actions/order.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,16 +22,42 @@ export const metadata: Metadata = {
 };
 
 const AdminOverviewPage = async () => {
-  const session = await auth();
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for admin overview');
+  const session = sessionResult.data;
+
+  if (sessionResult.dbUnavailable) {
+    return (
+      <div className="space-y-2">
+        <DbUnavailableMarker show />
+        <h1 className="h2-bold">Dashboard</h1>
+        <p className="text-sm text-muted-foreground">
+          The catalog is temporarily unavailable, please try again later.
+        </p>
+      </div>
+    );
+  }
 
   if (session?.user.role !== 'admin' && session?.user.role !== 'editor') {
     throw new Error('admin or editor permission required');
   }
 
-  const summary = await getOrderSummary();
+  const summaryResult = await safeQuery(
+    () => getOrderSummary(),
+    {
+      ordersCount: 0,
+      productsCount: 0,
+      usersCount: 0,
+      totalSales: { _sum: { totalPrice: 0 } },
+      salesData: [],
+      latestOrders: [],
+    },
+    'Failed to load admin overview'
+  );
+  const summary = summaryResult.data;
 
   return (
     <div className="space-y-2">
+      <DbUnavailableMarker show={sessionResult.dbUnavailable || summaryResult.dbUnavailable} />
       <h1 className="h2-bold">Dashboard</h1>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>

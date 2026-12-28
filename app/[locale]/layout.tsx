@@ -10,6 +10,7 @@ import { GoogleTagManager } from '@next/third-parties/google'
 import { Locale } from '@/i18n/routing';
 import { isValidLocale } from '@/i18n/locale-config';
 import { Toaster } from '@/components/ui/toaster';
+import DbOutageToast from '@/components/shared/db-outage-toast';
 import { GoogleAnalytics } from '@/components/analytics/google-analytics';
 import { APP_DESCRIPTION, APP_NAME, SERVER_URL } from '@/lib/constants';
 
@@ -62,6 +63,7 @@ export default async function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="light" disableTransitionOnChange>
           <NextIntlClientProvider locale={locale as Locale} messages={messages}>
             {children}
+            <DbOutageToast />
           </NextIntlClientProvider>
           <Toaster />
         </ThemeProvider>

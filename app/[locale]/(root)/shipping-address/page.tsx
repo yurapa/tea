@@ -5,6 +5,8 @@ import { MapPin } from 'lucide-react';
 import { auth } from '@/auth';
 import { getMyCart } from '@/lib/actions/cart.actions';
 import { getUserById } from '@/lib/actions/user.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableState from '@/components/shared/db-unavailable-state';
 import CheckoutSteps from '@/components/shared/checkout-steps';
 import { ShippingAddress, CartItem } from '@/types';
 import ShippingAddressForm from './shipping-address-form';
@@ -14,18 +16,52 @@ export const metadata: Metadata = {
 };
 
 const ShippingAddressPage = async () => {
-  const cart = await getMyCart();
+  const cartResult = await safeQuery(() => getMyCart(), undefined, 'Failed to load cart for shipping');
+  const cart = cartResult.data;
+
+  if (cartResult.dbUnavailable) {
+    return (
+      <DbUnavailableState
+        title="Checkout temporarily unavailable"
+        description="The catalog is temporarily unavailable, please try again later."
+        actionHref="/cart"
+        actionLabel="Back to cart"
+      />
+    );
+  }
 
   if (!cart || cart.items.length === 0) redirect('/cart');
 
-  const session = await auth();
-  const userId = session?.user?.id;
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for shipping');
+  const userId = sessionResult.data?.user?.id;
+
+  if (sessionResult.dbUnavailable) {
+    return (
+      <DbUnavailableState
+        title="Checkout temporarily unavailable"
+        description="The catalog is temporarily unavailable, please try again later."
+        actionHref="/cart"
+        actionLabel="Back to cart"
+      />
+    );
+  }
 
   if (!userId) {
     throw new Error('User ID not found');
   }
 
-  const user = await getUserById(userId);
+  const userResult = await safeQuery(() => getUserById(userId), null, 'Failed to load user for shipping');
+  if (userResult.dbUnavailable || !userResult.data) {
+    return (
+      <DbUnavailableState
+        title="Checkout temporarily unavailable"
+        description="The catalog is temporarily unavailable, please try again later."
+        actionHref="/cart"
+        actionLabel="Back to cart"
+      />
+    );
+  }
+  const user = userResult.data;
 
   return (
     <div className="max-w-5xl mx-auto">

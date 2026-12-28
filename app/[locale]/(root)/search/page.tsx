@@ -1,5 +1,7 @@
 import { getAllCategories, getAllProducts } from '@/lib/actions/product.actions';
 import { getMyCart } from '@/lib/actions/cart.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import ProductCard from '@/components/shared/product/product-card';
 import { Product } from '@/types';
 import CatalogFilterSidebar from './catalog-filter-sidebar';
@@ -34,16 +36,18 @@ const SearchPage = async (props: {
   } = await props.searchParams;
 
   const [products, categories, cart] = await Promise.all([
-    getAllProducts({ category, query: q, price, rating, page: Number(page), sort }).catch(() => ({
-      data: [],
-      totalPages: 1,
-    })),
-    getAllCategories().catch(() => []),
-    getMyCart().catch(() => undefined),
+    safeQuery(
+      () => getAllProducts({ category, query: q, price, rating, page: Number(page), sort }),
+      { data: [], totalPages: 1 },
+      'Failed to load search products'
+    ),
+    safeQuery(() => getAllCategories(), [], 'Failed to load search categories'),
+    safeQuery(() => getMyCart(), undefined, 'Failed to load cart for search'),
   ]);
 
   return (
     <div className="flex gap-10 py-10">
+      <DbUnavailableMarker show={products.dbUnavailable || categories.dbUnavailable || cart.dbUnavailable} />
       <CatalogFilterSidebar
         category={category}
         price={price}
@@ -51,7 +55,7 @@ const SearchPage = async (props: {
         sort={sort}
         q={q}
         page={page}
-        categories={categories}
+        categories={categories.data}
       />
 
       <SearchContent
@@ -61,11 +65,11 @@ const SearchPage = async (props: {
         rating={rating}
         sort={sort}
         page={page}
-        totalCount={products!.data.length}
-        totalPages={products!.totalPages ?? 1}
+        totalCount={products.data.data.length}
+        totalPages={products.data.totalPages ?? 1}
       >
-        {products!.data.map((product: Product) => (
-          <ProductCard key={product.id} product={product} cart={cart} />
+        {products.data.data.map((product: Product) => (
+          <ProductCard key={product.id} product={product} cart={cart.data} />
         ))}
       </SearchContent>
     </div>

@@ -9,6 +9,8 @@ import { auth } from '@/auth';
 import { formatCurrency } from '@/lib/utils';
 import { getMyCart } from '@/lib/actions/cart.actions';
 import { getUserById } from '@/lib/actions/user.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableState from '@/components/shared/db-unavailable-state';
 import CheckoutSteps from '@/components/shared/checkout-steps';
 import { ShippingAddress, CartItem } from '@/types';
 import PlaceOrderForm from './place-order-form';
@@ -19,13 +21,37 @@ export const metadata: Metadata = {
 };
 
 const PlaceOrderPage = async () => {
-  const cart = await getMyCart();
-  const session = await auth();
+  const cartResult = await safeQuery(() => getMyCart(), undefined, 'Failed to load cart for place order');
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for place order');
+  const cart = cartResult.data;
+  const session = sessionResult.data;
   const userId = session?.user?.id;
+
+  if (cartResult.dbUnavailable || sessionResult.dbUnavailable) {
+    return (
+      <DbUnavailableState
+        title="Checkout temporarily unavailable"
+        description="The catalog is temporarily unavailable, please try again later."
+        actionHref="/cart"
+        actionLabel="Back to cart"
+      />
+    );
+  }
 
   if (!userId) throw new Error('User ID not found');
 
-  const user = await getUserById(userId);
+  const userResult = await safeQuery(() => getUserById(userId), null, 'Failed to load user for place order');
+  if (userResult.dbUnavailable || !userResult.data) {
+    return (
+      <DbUnavailableState
+        title="Checkout temporarily unavailable"
+        description="The catalog is temporarily unavailable, please try again later."
+        actionHref="/cart"
+        actionLabel="Back to cart"
+      />
+    );
+  }
+  const user = userResult.data;
 
   if (!cart || cart.items.length === 0) redirect('/cart');
   if (!user.address) redirect('/shipping-address');

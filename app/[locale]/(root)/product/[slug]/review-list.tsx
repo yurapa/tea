@@ -19,12 +19,20 @@ const ReviewList = ({ userId, productId, productSlug }: { userId: string; produc
 
   useEffect(() => {
     const loadReviews = async () => {
-      const res = await getReviews({ productId });
-      setReviews(res.data);
+      try {
+        const res = await getReviews({ productId });
+        setReviews(res.data);
+      } catch (err) {
+        console.error(err);
+        toast({
+          variant: 'destructive',
+          description: 'Error in fetching reviews',
+        });
+      }
     };
 
     loadReviews();
-  }, [productId]);
+  }, [productId, toast]);
 
   const reload = async () => {
     try {

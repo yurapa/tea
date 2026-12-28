@@ -8,9 +8,12 @@ import AdminSearch from '@/components/shared/admin/admin-search';
 import MainNav from './main-nav';
 import { auth } from '@/auth';
 import { redirect } from 'next/navigation';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for admin');
+  const session = sessionResult.data;
   const role = session?.user?.role;
 
   if (role !== 'admin' && role !== 'editor') {
@@ -19,6 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <>
+      <DbUnavailableMarker show={sessionResult.dbUnavailable} />
       <div className="flex flex-col">
         <div className="container mx-auto border-b">
           <div className="flex h-16 items-center px-4">
