@@ -1,28 +1,47 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 
 import { auth } from '@/auth';
 import { getMyCart } from '@/lib/actions/cart.actions';
 import { getProductBySlug } from '@/lib/actions/product.actions';
+import { safeQuery } from '@/lib/safe-query';
 import { Badge } from '@/components/ui/badge';
 import Rating from '@/components/shared/product/rating';
 import AddToCart from '@/components/shared/product/add-to-cart';
 import ProductPrice from '@/components/shared/product/product-price';
 import ProductImages from '@/components/shared/product/product-images';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
+import DbUnavailableState from '@/components/shared/db-unavailable-state';
 import ReviewList from './review-list';
 
 const ProductDetailsPage = async (props: { params: Promise<{ slug: string }> }) => {
   const { slug } = await props.params;
-  const product = await getProductBySlug(slug);
+  const t = await getTranslations('Products');
+  const productResult = await safeQuery(() => getProductBySlug(slug), null, 'Failed to load product');
+
+  if (productResult.dbUnavailable) {
+    return (
+      <DbUnavailableState
+        title={t('unavailableTitle')}
+        description={t('unavailableDescription')}
+        actionLabel={t('backToCatalog')}
+      />
+    );
+  }
+
+  const product = productResult.data;
   if (!product) notFound();
 
-  const session = await auth();
-  const userId = session?.user?.id;
-  const cart = await getMyCart().catch(() => undefined);
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for product');
+  const cartResult = await safeQuery(() => getMyCart(), undefined, 'Failed to load cart for product');
+  const userId = sessionResult.data?.user?.id;
+  const cart = cartResult.data;
 
   return (
     <>
+      <DbUnavailableMarker show={sessionResult.dbUnavailable || cartResult.dbUnavailable} />
       <section>
         {/* Breadcrumb */}
         <Link

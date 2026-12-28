@@ -3,6 +3,8 @@ import { CreditCard } from 'lucide-react';
 
 import { auth } from '@/auth';
 import { getUserById } from '@/lib/actions/user.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableState from '@/components/shared/db-unavailable-state';
 import CheckoutSteps from '@/components/shared/checkout-steps';
 import PaymentMethodForm from './payment-method-form';
 
@@ -11,14 +13,36 @@ export const metadata: Metadata = {
 };
 
 const PaymentMethodPage = async () => {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for payment method');
+  const userId = sessionResult.data?.user?.id;
+
+  if (sessionResult.dbUnavailable) {
+    return (
+      <DbUnavailableState
+        title="Checkout temporarily unavailable"
+        description="The catalog is temporarily unavailable, please try again later."
+        actionHref="/cart"
+        actionLabel="Back to cart"
+      />
+    );
+  }
 
   if (!userId) {
     throw new Error('User ID not found');
   }
 
-  const user = await getUserById(userId);
+  const userResult = await safeQuery(() => getUserById(userId), null, 'Failed to load user for payment method');
+  if (userResult.dbUnavailable || !userResult.data) {
+    return (
+      <DbUnavailableState
+        title="Checkout temporarily unavailable"
+        description="The catalog is temporarily unavailable, please try again later."
+        actionHref="/cart"
+        actionLabel="Back to cart"
+      />
+    );
+  }
+  const user = userResult.data;
 
   return (
     <div className="max-w-5xl mx-auto">

@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { Metadata } from 'next';
 
 import { getMyOrders } from '@/lib/actions/order.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import { formatCurrency, formatDateTime, formatId } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import Pagination from '@/components/shared/pagination';
@@ -14,12 +16,16 @@ export const metadata: Metadata = {
 
 const OrdersPage = async (props: { searchParams: Promise<{ page: string }> }) => {
   const { page = '1' } = await props.searchParams;
-  const orders = await getMyOrders({
-    page: Number(page),
-  });
+  const ordersResult = await safeQuery(
+    () => getMyOrders({ page: Number(page) }),
+    { data: [], totalPages: 1 },
+    'Failed to load user orders'
+  );
+  const orders = ordersResult.data;
 
   return (
     <div className="space-y-4">
+      <DbUnavailableMarker show={ordersResult.dbUnavailable} />
       <h2 className="text-2xl font-bold text-foreground">Orders</h2>
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <Table>

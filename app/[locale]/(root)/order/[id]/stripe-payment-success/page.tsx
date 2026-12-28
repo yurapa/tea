@@ -6,6 +6,8 @@ import { notFound, redirect } from 'next/navigation';
 import { getOrderById } from '@/lib/actions/order.actions';
 import { Button } from '@/components/ui/button';
 import { auth } from '@/auth';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableState from '@/components/shared/db-unavailable-state';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
 
@@ -19,8 +21,21 @@ const SuccessPage = async (props: {
 }) => {
   const { id } = await props.params;
   const { payment_intent: paymentIntentId } = await props.searchParams;
-  const session = await auth();
-  const order = await getOrderById(id);
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for payment success');
+  const orderResult = await safeQuery(() => getOrderById(id), null, 'Failed to load order for payment success');
+  const session = sessionResult.data;
+  const order = orderResult.data;
+
+  if (sessionResult.dbUnavailable || orderResult.dbUnavailable) {
+    return (
+      <DbUnavailableState
+        title="Order temporarily unavailable"
+        description="The catalog is temporarily unavailable, please try again later."
+        actionHref="/"
+        actionLabel="Back to home"
+      />
+    );
+  }
 
   if (!session?.user?.id || !order) notFound();
 

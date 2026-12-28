@@ -4,6 +4,8 @@ import { getTranslations } from 'next-intl/server';
 import { auth } from '@/auth';
 import { formatCurrency, formatId } from '@/lib/utils';
 import { getAllProducts, deleteProduct } from '@/lib/actions/product.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import { Button } from '@/components/ui/button';
 import Pagination from '@/components/shared/pagination';
 import DeleteDialog from '@/components/shared/delete-dialog';
@@ -27,22 +29,31 @@ const AdminProductsPage = async (props: {
   }>;
 }) => {
   const searchParams = await props.searchParams;
-  const session = await auth();
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for admin products');
+  const session = sessionResult.data;
   const t = await getTranslations();
 
   const page = Number(searchParams.page) || 1;
   const searchText = searchParams.query || '';
   const category = searchParams.category || '';
 
-  const products = await getAllProducts({
-    query: searchText,
-    page,
-    category,
-  });
+  const productsResult = await safeQuery(
+    () =>
+      getAllProducts({
+        query: searchText,
+        page,
+        category,
+      }),
+    { data: [], totalPages: 1 },
+    'Failed to load admin products'
+  );
+  const products = productsResult.data;
 
   const isAdmin = session?.user.role === 'admin';
 
   return (
+    <>
+      <DbUnavailableMarker show={sessionResult.dbUnavailable || productsResult.dbUnavailable} />
     <div className="space-y-2">
       <div className="flex-between">
         <div className="flex items-center gap-3">
@@ -99,6 +110,7 @@ const AdminProductsPage = async (props: {
         {products.totalPages > 1 && <Pagination page={page} totalPages={products.totalPages} />}
       </div>
     </div>
+    </>
   );
 };
 

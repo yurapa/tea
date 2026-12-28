@@ -28,29 +28,34 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: 'Missing order id' }, { status: 400 });
     }
 
-    const order = await prisma.order.findFirst({ where: { id: orderId } });
-    if (!order) {
-      return NextResponse.json({ message: 'Order not found' }, { status: 404 });
+    try {
+      const order = await prisma.order.findFirst({ where: { id: orderId } });
+      if (!order) {
+        return NextResponse.json({ message: 'Order not found' }, { status: 404 });
+      }
+
+      const expectedAmount = Math.round(Number(order.totalPrice) * 100);
+      if (object.amount !== expectedAmount) {
+        return NextResponse.json({ message: 'Payment amount mismatch' }, { status: 400 });
+      }
+
+      await updateOrderToPaid({
+        orderId,
+        paymentResult: {
+          id: object.id,
+          status: 'COMPLETED',
+          email_address: object.billing_details.email || '',
+          pricePaid: (object.amount / 100).toFixed(2),
+        },
+      });
+
+      return NextResponse.json({
+        message: 'updateOrderToPaid was successful',
+      });
+    } catch (error) {
+      console.error('Stripe webhook failed closed', error);
+      return NextResponse.json({ message: 'Payment could not be confirmed' }, { status: 500 });
     }
-
-    const expectedAmount = Math.round(Number(order.totalPrice) * 100);
-    if (object.amount !== expectedAmount) {
-      return NextResponse.json({ message: 'Payment amount mismatch' }, { status: 400 });
-    }
-
-    await updateOrderToPaid({
-      orderId,
-      paymentResult: {
-        id: object.id,
-        status: 'COMPLETED',
-        email_address: object.billing_details.email || '',
-        pricePaid: (object.amount / 100).toFixed(2),
-      },
-    });
-
-    return NextResponse.json({
-      message: 'updateOrderToPaid was successful',
-    });
   }
 
   return NextResponse.json({

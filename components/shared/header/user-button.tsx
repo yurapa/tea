@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 
 import { auth } from '@/auth';
+import { safeQuery } from '@/lib/safe-query';
 import { signOutUser } from '@/lib/actions/user.actions';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,7 +15,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 const UserButton = async () => {
-  const session = await auth();
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load user session');
+  const session = sessionResult.data;
   const t = await getTranslations();
 
   if (!session) {

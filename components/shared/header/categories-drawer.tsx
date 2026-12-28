@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { MenuIcon } from 'lucide-react';
 
 import { getAllCategories } from '@/lib/actions/product.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -18,10 +20,11 @@ interface Category {
 }
 
 const CategoriesDrawer = async () => {
-  const categories = await getAllCategories().catch(() => []);
+  const categories = await safeQuery(() => getAllCategories(), [], 'Failed to load category menu');
 
   return (
     <Sheet>
+      <DbUnavailableMarker show={categories.dbUnavailable} />
       <SheetTrigger asChild>
         <Button variant="outline" size="icon" className="h-10 w-10 shrink-0">
           <MenuIcon className="h-5 w-5" />
@@ -34,7 +37,7 @@ const CategoriesDrawer = async () => {
           </SheetTitle>
         </SheetHeader>
         <nav className="space-y-1">
-          {categories.map((x: Category) => (
+          {categories.data.map((x: Category) => (
             <SheetClose asChild key={x.category}>
               <Link
                 href={`/search?category=${x.category}`}

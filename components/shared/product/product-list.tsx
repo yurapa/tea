@@ -3,14 +3,17 @@ import { ArrowRight } from 'lucide-react';
 
 import ProductCard from '@/components/shared/product/product-card';
 import { getMyCart } from '@/lib/actions/cart.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import { Product } from '@/types';
 
 const ProductList = async ({ data, title, limit }: { data: Product[]; title?: string; limit?: number }) => {
-  const cart = await getMyCart().catch(() => undefined);
+  const cart = await safeQuery(() => getMyCart(), undefined, 'Failed to load cart for product list');
   const limitedData = limit ? data.slice(0, limit) : data;
 
   return (
     <div className="py-20 lg:py-28">
+      <DbUnavailableMarker show={cart.dbUnavailable} />
       <div className="flex items-end justify-between mb-12">
         <div>
           <p className="text-sm text-accent uppercase tracking-[0.2em] font-medium mb-2">Fresh Picks</p>
@@ -26,7 +29,7 @@ const ProductList = async ({ data, title, limit }: { data: Product[]; title?: st
       {limitedData.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {limitedData.map((product: Product) => (
-            <ProductCard product={product} cart={cart} key={product.slug} />
+            <ProductCard product={product} cart={cart.data} key={product.slug} />
           ))}
         </div>
       ) : (

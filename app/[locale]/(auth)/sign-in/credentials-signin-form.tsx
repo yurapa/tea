@@ -6,7 +6,8 @@ import { signInDefaultValues } from '@/lib/default-values';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect } from 'react';
+import { useToast } from '@/hooks/use-toast';
 import { useFormStatus } from 'react-dom';
 import { signInWithCredentials } from '@/lib/actions/user.actions';
 import { useSearchParams } from 'next/navigation';
@@ -24,10 +25,17 @@ const SignInButton = () => {
 
 const CredentialsSignInForm = () => {
   const t = useTranslations('Auth');
+  const { toast } = useToast();
   const [data, action] = useActionState(signInWithCredentials, {
     success: false,
     message: '',
   });
+
+  useEffect(() => {
+    if (data?.message && !data.success) {
+      toast({ variant: 'destructive', description: data.message });
+    }
+  }, [data, toast]);
 
   const searchParams = useSearchParams();
   const callbackUrl = getSafeCallbackUrl(searchParams.get('callbackUrl'));

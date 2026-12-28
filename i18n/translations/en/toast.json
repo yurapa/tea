@@ -2,5 +2,6 @@
   "success": "Success",
   "error": "Error",
   "warning": "Warning",
-  "info": "Information"
+  "info": "Information",
+  "catalogUnavailable": "The catalog is temporarily unavailable, please try again later."
 }

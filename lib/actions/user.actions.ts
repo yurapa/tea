@@ -10,6 +10,8 @@ import { prisma } from '@/db/prisma';
 import { requireAdmin, requireSession, requireStaff } from '@/lib/auth-guard';
 import { hash } from '@/lib/encrypt';
 import { formatError } from '@/lib/utils';
+import { DB_UNAVAILABLE_MESSAGE, isDatabaseError, logDatabaseError } from '@/lib/db-error';
+import { safeQuery } from '@/lib/safe-query';
 import { PAGE_SIZE } from '@/lib/constants';
 import {
   signInFormSchema,
@@ -28,12 +30,26 @@ export async function signInWithCredentials(prevState: unknown, formData: FormDa
       password: formData.get('password'),
     });
 
+    const dbCheck = await safeQuery(
+      () => prisma.user.findFirst({ where: { email: user.email }, select: { id: true } }),
+      null,
+      'Sign-in failed because the database is unavailable'
+    );
+    if (dbCheck.dbUnavailable) {
+      return { success: false, message: DB_UNAVAILABLE_MESSAGE };
+    }
+
     await signIn('credentials', user);
 
     return { success: true, message: 'Signed in successfully' };
   } catch (error) {
     if (isRedirectError(error)) {
       throw error;
+    }
+
+    if (isDatabaseError(error)) {
+      logDatabaseError(error, 'Sign-in failed because the database is unavailable');
+      return { success: false, message: DB_UNAVAILABLE_MESSAGE };
     }
 
     return { success: false, message: 'Invalid email or password' };

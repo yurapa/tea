@@ -1,6 +1,8 @@
 import { SearchIcon } from 'lucide-react';
 
 import { getAllCategories } from '@/lib/actions/product.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -12,17 +14,18 @@ interface Category {
 }
 
 const Search = async () => {
-  const categories = await getAllCategories().catch(() => []);
+  const categories = await safeQuery(() => getAllCategories(), [], 'Failed to load header categories');
 
   return (
     <form action="/search" method="get" className="flex items-center flex-1 gap-0 w-full">
+      <DbUnavailableMarker show={categories.dbUnavailable} />
       <Select name="category">
         <SelectTrigger className="w-[140px] rounded-r-none border-r-0 bg-background h-10 text-sm focus:ring-0 focus:ring-offset-0">
           <SelectValue placeholder="All" />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">All</SelectItem>
-          {categories.map((x: Category) => (
+          {categories.data.map((x: Category) => (
             <SelectItem key={x.category} value={x.category}>
               {x.category}
             </SelectItem>

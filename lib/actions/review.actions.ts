@@ -8,6 +8,7 @@ import { auth } from '@/auth';
 import { prisma } from '@/db/prisma';
 import { formatError } from '@/lib/utils';
 import { insertReviewSchema } from '@/lib/validator';
+import { safeQuery } from '@/lib/safe-query';
 
 export async function createUpdateReview(data: z.infer<typeof insertReviewSchema>) {
   try {
@@ -86,23 +87,28 @@ export async function createUpdateReview(data: z.infer<typeof insertReviewSchema
 }
 
 export async function getReviews({ productId }: { productId: string }) {
-  const data = await prisma.review.findMany({
-    where: {
-      productId: productId,
-    },
-    include: {
-      user: {
-        select: {
-          name: true,
+  const result = await safeQuery(
+    () =>
+      prisma.review.findMany({
+        where: {
+          productId: productId,
         },
-      },
-    },
-    orderBy: {
-      createdAt: 'desc',
-    },
-  });
+        include: {
+          user: {
+            select: {
+              name: true,
+            },
+          },
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      }),
+    [],
+    'Failed to load reviews'
+  );
 
-  return { data };
+  return { data: result.data, dbUnavailable: result.dbUnavailable };
 }
 
 export const getReviewByProductId = async ({ productId }: { productId: string }) => {

@@ -4,6 +4,8 @@ import { getTranslations } from 'next-intl/server';
 
 import { auth } from '@/auth';
 import { getMyCart } from '@/lib/actions/cart.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import { Button } from '@/components/ui/button';
 import ModeToggle from '@/components/shared/header/mode-toggle';
 import UserButton from '@/components/shared/header/user-button';
@@ -11,12 +13,14 @@ import LocaleSwitch from '@/components/shared/header/locale-switch';
 
 const Menu = async () => {
   const t = await getTranslations();
-  const session = await auth();
-  const cart = await getMyCart().catch(() => undefined);
-  const cartCount = cart?.items?.reduce((sum: number, item: { qty: number }) => sum + item.qty, 0) ?? 0;
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session');
+  const session = sessionResult.data;
+  const cart = await safeQuery(() => getMyCart(), undefined, 'Failed to load header cart');
+  const cartCount = cart.data?.items?.reduce((sum: number, item: { qty: number }) => sum + item.qty, 0) ?? 0;
 
   return (
     <div className="flex items-center gap-0.5 md:gap-1 lg:gap-2 shrink-0 ml-auto">
+      <DbUnavailableMarker show={sessionResult.dbUnavailable || cart.dbUnavailable} />
       <ModeToggle />
       <LocaleSwitch />
       <Button asChild variant="ghost" size="icon" className="h-9 w-9 text-foreground/70 hover:text-foreground hover:bg-muted relative">

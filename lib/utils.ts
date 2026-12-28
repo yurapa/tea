@@ -2,6 +2,8 @@ import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import qs from 'query-string';
 
+import { DB_UNAVAILABLE_MESSAGE, isDatabaseError, logDatabaseError } from '@/lib/db-error';
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
@@ -34,9 +36,9 @@ export function formatError(error: any): string {
     // Handle Prisma error
     const field = error.meta?.target ? error.meta.target[0] : 'Field';
     return `${field.charAt(0).toUpperCase() + field.slice(1)} already exists`;
-  } else if (typeof error?.message === 'string' && error.message.startsWith('Invalid `')) {
-    console.error(error);
-    return 'Something went wrong. Please try again.';
+  } else if (isDatabaseError(error) || (typeof error?.message === 'string' && error.message.startsWith('Invalid `'))) {
+    logDatabaseError(error);
+    return DB_UNAVAILABLE_MESSAGE;
   } else {
     return typeof error.message === 'string' ? error.message : 'Something went wrong. Please try again.';
   }

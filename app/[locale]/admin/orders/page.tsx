@@ -4,6 +4,8 @@ import { Metadata } from 'next';
 import { auth } from '@/auth';
 import { formatId, formatCurrency, formatDateTime } from '@/lib/utils';
 import { deleteOrder, getAllOrders } from '@/lib/actions/order.actions';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import { Button } from '@/components/ui/button';
 import Pagination from '@/components/shared/pagination';
 import DeleteDialog from '@/components/shared/delete-dialog';
@@ -22,22 +24,30 @@ export const metadata: Metadata = {
 const AdminOrdersPage = async (props: { searchParams: Promise<{ page: string; query: string }> }) => {
   const { page = '1', query: searchText } = await props.searchParams;
 
-  const session = await auth();
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for admin orders');
+  const session = sessionResult.data;
 
   const isAdmin = session?.user.role === 'admin';
   const isSuperUser = session?.user.role === 'admin' || session?.user.role === 'editor';
 
-  if (!isSuperUser) {
+  if (!sessionResult.dbUnavailable && !isSuperUser) {
     throw new Error('admin or editor permission required');
   }
 
-  const orders = await getAllOrders({
-    page: Number(page),
-    query: searchText,
-  });
+  const ordersResult = await safeQuery(
+    () =>
+      getAllOrders({
+        page: Number(page),
+        query: searchText,
+      }),
+    { data: [], totalPages: 1 },
+    'Failed to load admin orders'
+  );
+  const orders = ordersResult.data;
 
   return (
     <div className="space-y-2">
+      <DbUnavailableMarker show={sessionResult.dbUnavailable || ordersResult.dbUnavailable} />
       <div className="flex items-center gap-3">
         <h1 className="h2-bold">Orders</h1>
         {searchText && (

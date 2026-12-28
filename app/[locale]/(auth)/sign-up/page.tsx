@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 
 import { auth } from '@/auth';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import SignUpForm from './sign-up-form';
 import { getSafeCallbackUrl } from '@/lib/safe-redirect';
@@ -23,7 +25,8 @@ const SignUpPage = async (props: {
   const t = await getTranslations('Auth');
   const searchParams = await props.searchParams;
   const { callbackUrl } = searchParams;
-  const session = await auth();
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for sign-up');
+  const session = sessionResult.data;
 
   if (session) {
     return redirect(getSafeCallbackUrl(callbackUrl));
@@ -31,6 +34,7 @@ const SignUpPage = async (props: {
 
   return (
     <div className="mx-auto w-full max-w-md">
+      <DbUnavailableMarker show={sessionResult.dbUnavailable} />
       <Card className="rounded-xl shadow-lg border border-border">
         <CardHeader className="space-y-4">
           <div className="text-center mb-2">

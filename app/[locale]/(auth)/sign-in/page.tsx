@@ -5,6 +5,8 @@ import { getTranslations } from 'next-intl/server';
 
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { auth } from '@/auth';
+import { safeQuery } from '@/lib/safe-query';
+import DbUnavailableMarker from '@/components/shared/db-unavailable-marker';
 import CredentialsSignInForm from './credentials-signin-form';
 import { getSafeCallbackUrl } from '@/lib/safe-redirect';
 
@@ -21,7 +23,8 @@ const SignInPage = async (props: {
   }>;
 }) => {
   const { callbackUrl } = await props.searchParams;
-  const session = await auth();
+  const sessionResult = await safeQuery(() => auth(), null, 'Failed to load session for sign-in');
+  const session = sessionResult.data;
   const t = await getTranslations('Auth');
 
   if (session) {
@@ -30,6 +33,7 @@ const SignInPage = async (props: {
 
   return (
     <div className="mx-auto w-full max-w-md">
+      <DbUnavailableMarker show={sessionResult.dbUnavailable} />
       <Card className="rounded-xl shadow-lg border border-border">
         <CardHeader className="space-y-4">
           <div className="text-center mb-2">
