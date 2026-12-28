@@ -12,6 +12,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+const SignUpButton = () => {
+  const t = useTranslations('Auth');
+  const { pending } = useFormStatus();
+  return (
+    <Button disabled={pending} className="w-full" variant="default">
+      {pending ? `${t('signUp')}...` : t('signUp')}
+    </Button>
+  );
+};
+
 const SignUpForm = () => {
   const t = useTranslations('Auth');
   const [data, action] = useActionState(signUp, {
@@ -21,15 +31,6 @@ const SignUpForm = () => {
 
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get('callbackUrl') || '/';
-
-  const SignUpButton = () => {
-    const { pending } = useFormStatus();
-    return (
-      <Button disabled={pending} className="w-full" variant="default">
-        {pending ? `${t('signUp')}...` : t('signUp')}
-      </Button>
-    );
-  };
 
   return (
     <form action={action}>

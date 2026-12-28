@@ -11,6 +11,16 @@ import { useFormStatus } from 'react-dom';
 import { signInWithCredentials } from '@/lib/actions/user.actions';
 import { useSearchParams } from 'next/navigation';
 
+const SignInButton = () => {
+  const t = useTranslations('Auth');
+  const { pending } = useFormStatus();
+  return (
+    <Button disabled={pending} className="w-full" variant="default">
+      {pending ? t('signingIn') : t('signInWithCredentials')}
+    </Button>
+  );
+};
+
 const CredentialsSignInForm = () => {
   const t = useTranslations('Auth');
   const [data, action] = useActionState(signInWithCredentials, {
@@ -20,15 +30,6 @@ const CredentialsSignInForm = () => {
 
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get('callbackUrl') || '/';
-
-  const SignInButton = () => {
-    const { pending } = useFormStatus();
-    return (
-      <Button disabled={pending} className="w-full" variant="default">
-        {pending ? t('signingIn') : t('signInWithCredentials')}
-      </Button>
-    );
-  };
 
   return (
     <form action={action}>

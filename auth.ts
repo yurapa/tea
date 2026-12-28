@@ -11,6 +11,7 @@ import { compare } from '@/lib/encrypt';
 import { sendLoginWelcome, sendRegisterWelcome } from '@/email';
 
 export const config = {
+  trustHost: true,
   pages: {
     signIn: '/sign-in',
     error: '/sign-in',
@@ -99,12 +100,20 @@ export const config = {
 
           // Send welcome email after successful sign-in
           if (trigger === 'signIn' && user.email) {
-            await sendLoginWelcome({ email: user.email });
+            try {
+              await sendLoginWelcome({ email: user.email });
+            } catch (error) {
+              console.error('Failed to send login welcome email', error);
+            }
           }
 
           // Send welcome email after successful sign-up
           if (trigger === 'signUp' && user.email && user.name) {
-            await sendRegisterWelcome({ email: user.email, name: user.name });
+            try {
+              await sendRegisterWelcome({ email: user.email, name: user.name });
+            } catch (error) {
+              console.error('Failed to send registration welcome email', error);
+            }
           }
         }
       }

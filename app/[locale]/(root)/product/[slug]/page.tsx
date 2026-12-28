@@ -19,7 +19,7 @@ const ProductDetailsPage = async (props: { params: Promise<{ slug: string }> }) 
 
   const session = await auth();
   const userId = session?.user?.id;
-  const cart = await getMyCart();
+  const cart = await getMyCart().catch(() => undefined);
 
   return (
     <>

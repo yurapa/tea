@@ -12,7 +12,7 @@ interface Category {
 }
 
 const Search = async () => {
-  const categories = await getAllCategories();
+  const categories = await getAllCategories().catch(() => []);
 
   return (
     <form action="/search" method="get" className="flex items-center flex-1 gap-0 w-full">

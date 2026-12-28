@@ -180,9 +180,15 @@ export async function updateProduct(data: z.infer<typeof updateProductSchema>) {
 export async function getAllCategories() {
   const data = await prisma.product.groupBy({
     by: ['category'],
-    _count: true,
+    _count: { _all: true },
+    orderBy: { category: 'asc' },
   });
-  return data.map((item: { category: string; _count: { _all: number } }) => ({ category: item.category, count: item._count._all }));
+
+  return data.map((item: { category: string; _count: { _all: number } }) => ({
+    category: item.category,
+    _count: item._count._all,
+    count: item._count._all,
+  }));
 }
 
 export async function getFeaturedProducts() {

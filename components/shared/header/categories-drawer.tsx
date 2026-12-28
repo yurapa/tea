@@ -18,7 +18,7 @@ interface Category {
 }
 
 const CategoriesDrawer = async () => {
-  const categories = await getAllCategories();
+  const categories = await getAllCategories().catch(() => []);
 
   return (
     <Sheet>

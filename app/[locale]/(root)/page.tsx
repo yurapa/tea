@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 const HomePage = async () => {
-  const latestProducts = await getLatestProducts();
+  const latestProducts = await getLatestProducts().catch(() => []);
 
   return (
     <>

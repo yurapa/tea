@@ -7,6 +7,16 @@ import { Check, Loader } from 'lucide-react';
 import { createOrder } from '@/lib/actions/order.actions';
 import { Button } from '@/components/ui/button';
 
+const PlaceOrderButton = () => {
+  const { pending } = useFormStatus();
+
+  return (
+    <Button disabled={pending} className="mt-2 w-full">
+      {pending ? <Loader className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Place Order
+    </Button>
+  );
+};
+
 const PlaceOrderForm = () => {
   const router = useRouter();
 
@@ -18,16 +28,6 @@ const PlaceOrderForm = () => {
     if (res.redirectTo) {
       router.push(res.redirectTo);
     }
-  };
-
-  const PlaceOrderButton = () => {
-    const { pending } = useFormStatus();
-
-    return (
-      <Button disabled={pending} className="mt-2 w-full">
-        {pending ? <Loader className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Place Order
-      </Button>
-    );
   };
 
   return (

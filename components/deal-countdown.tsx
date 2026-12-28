@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
@@ -32,14 +32,22 @@ const TimeBlock = ({ value, label }: { value: number; label: string }) => (
   </div>
 );
 
-const DealCountdown = () => {
-  const [time, setTime] = useState<ReturnType<typeof getTimeLeft>>();
+let countdownSnapshot = getTimeLeft(DEAL_END);
 
-  useEffect(() => {
-    setTime(getTimeLeft(DEAL_END));
-    const id = setInterval(() => setTime(getTimeLeft(DEAL_END)), 1000);
-    return () => clearInterval(id);
-  }, []);
+const subscribeToCountdown = (onStoreChange: () => void) => {
+  const id = setInterval(() => {
+    countdownSnapshot = getTimeLeft(DEAL_END);
+    onStoreChange();
+  }, 1000);
+
+  return () => clearInterval(id);
+};
+
+const getCountdownSnapshot = () => countdownSnapshot;
+const getCountdownServerSnapshot = () => null;
+
+const DealCountdown = () => {
+  const time = useSyncExternalStore(subscribeToCountdown, getCountdownSnapshot, getCountdownServerSnapshot);
 
   if (!time) {
     return (
