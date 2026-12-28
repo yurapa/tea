@@ -93,14 +93,44 @@ function getDatabaseUrl(): string {
   return connectionString;
 }
 
+function isNeonDatabaseUrl(connectionString: string): boolean {
+  try {
+    const hostname = new URL(connectionString).hostname.toLowerCase();
+    return hostname === 'neon.tech' || hostname.endsWith('.neon.tech');
+  } catch {
+    return false;
+  }
+}
+
+function shouldUseNeonAdapter(connectionString: string): boolean {
+  // Edge cannot open TCP sockets. This app's Vercel deployments use Neon, which
+  // the original client accessed through the serverless adapter.
+  return (
+    process.env.NEXT_RUNTIME === 'edge' ||
+    process.env.VERCEL === '1' ||
+    isNeonDatabaseUrl(connectionString)
+  );
+}
+
+function toError(error: unknown): Error {
+  if (error instanceof Error) {
+    return error;
+  }
+
+  if (error && typeof error === 'object' && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === 'string' && message && message !== '[object Object]') {
+      return new Error(message);
+    }
+  }
+
+  return new Error('Database query failed');
+}
+
 function createBasePrismaClient(): PrismaClient {
   const connectionString = getDatabaseUrl();
 
-  // Edge runtimes cannot open TCP sockets, so keep the Neon serverless adapter there.
-  // Vercel Node.js functions and local Node can use Prisma's TCP connector, including
-  // against Neon. The WebSocket adapter throws non-Error Event objects on failure,
-  // which Next.js surfaces as a generic server-side exception on every DB-backed route.
-  if (process.env.NEXT_RUNTIME === 'edge') {
+  if (shouldUseNeonAdapter(connectionString)) {
     neonConfig.webSocketConstructor = ws;
     const adapter = new PrismaNeon({ connectionString });
     return new PrismaClient({ adapter });
@@ -110,7 +140,19 @@ function createBasePrismaClient(): PrismaClient {
 }
 
 function createPrismaClient() {
-  return createBasePrismaClient().$extends(prismaResultExtensions);
+  return createBasePrismaClient()
+    .$extends(prismaResultExtensions)
+    .$extends({
+      query: {
+        async $allOperations({ query, args }) {
+          try {
+            return await query(args);
+          } catch (error) {
+            throw toError(error);
+          }
+        },
+      },
+    });
 }
 
 // Extends the PrismaClient with a custom result transformer to convert the price and rating fields to strings.
