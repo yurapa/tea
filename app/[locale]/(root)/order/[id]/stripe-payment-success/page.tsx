@@ -9,7 +9,13 @@ import { auth } from '@/auth';
 import { safeQuery } from '@/lib/safe-query';
 import DbUnavailableState from '@/components/shared/db-unavailable-state';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string);
+function getStripe() {
+  const secret = process.env.STRIPE_SECRET_KEY;
+  if (!secret) {
+    throw new Error('STRIPE_SECRET_KEY is not set');
+  }
+  return new Stripe(secret);
+}
 
 export const metadata: Metadata = {
   title: 'Stripe Payment Success',
@@ -40,7 +46,7 @@ const SuccessPage = async (props: {
   if (!session?.user?.id || !order) notFound();
 
   // Retrieve the payment intent
-  const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+  const paymentIntent = await getStripe().paymentIntents.retrieve(paymentIntentId);
 
   // Check if the payment intent is valid
   if (paymentIntent.metadata.orderId == null || paymentIntent.metadata.orderId !== order.id.toString()) {
