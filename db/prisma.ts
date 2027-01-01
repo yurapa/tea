@@ -93,25 +93,6 @@ function getDatabaseUrl(): string {
   return connectionString;
 }
 
-function isNeonDatabaseUrl(connectionString: string): boolean {
-  try {
-    const hostname = new URL(connectionString).hostname.toLowerCase();
-    return hostname === 'neon.tech' || hostname.endsWith('.neon.tech');
-  } catch {
-    return false;
-  }
-}
-
-function shouldUseNeonAdapter(connectionString: string): boolean {
-  // Edge cannot open TCP sockets. This app's Vercel deployments use Neon, which
-  // the original client accessed through the serverless adapter.
-  return (
-    process.env.NEXT_RUNTIME === 'edge' ||
-    process.env.VERCEL === '1' ||
-    isNeonDatabaseUrl(connectionString)
-  );
-}
-
 function toError(error: unknown): Error {
   if (error instanceof Error) {
     return error;
@@ -130,13 +111,12 @@ function toError(error: unknown): Error {
 function createBasePrismaClient(): PrismaClient {
   const connectionString = getDatabaseUrl();
 
-  if (shouldUseNeonAdapter(connectionString)) {
-    neonConfig.webSocketConstructor = ws;
-    const adapter = new PrismaNeon({ connectionString });
-    return new PrismaClient({ adapter });
-  }
-
-  return new PrismaClient();
+  // Shared hosting blocks outbound TCP 5432. Neon is reached over WebSockets/HTTPS
+  // through the serverless driver in every environment. Do not fall back to the
+  // Prisma TCP query engine.
+  neonConfig.webSocketConstructor = ws;
+  const adapter = new PrismaNeon({ connectionString });
+  return new PrismaClient({ adapter });
 }
 
 function createPrismaClient() {
@@ -155,9 +135,28 @@ function createPrismaClient() {
     });
 }
 
-// Extends the PrismaClient with a custom result transformer to convert the price and rating fields to strings.
-export const prisma = (globalForPrisma.prisma ?? createPrismaClient()) as any;
+let productionPrisma: ReturnType<typeof createPrismaClient> | undefined;
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma;
+function getPrismaClient() {
+  if (process.env.NODE_ENV !== 'production') {
+    if (!globalForPrisma.prisma) {
+      globalForPrisma.prisma = createPrismaClient();
+    }
+    return globalForPrisma.prisma;
+  }
+
+  if (!productionPrisma) {
+    productionPrisma = createPrismaClient();
+  }
+  return productionPrisma;
 }
+
+// Create the client on first use so `next build` can load modules before DATABASE_URL
+// is present. Runtime requests still read DATABASE_URL from the process environment.
+export const prisma = new Proxy({} as ReturnType<typeof createPrismaClient>, {
+  get(_target, property) {
+    const client = getPrismaClient();
+    const value = Reflect.get(client, property, client);
+    return typeof value === 'function' ? value.bind(client) : value;
+  },
+}) as any;
