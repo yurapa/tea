@@ -24,6 +24,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser.
 
+Production is served at [https://teavibe.online](https://teavibe.online). Canonical URLs, the sitemap, and robots.txt use `NEXT_PUBLIC_SERVER_URL`, and fall back to `https://teavibe.online` in production. Namecheap deployment is described in [docs/deployment-namecheap.md](docs/deployment-namecheap.md).
+
 ---
 
 ## Key Features

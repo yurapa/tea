@@ -30,6 +30,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Passenger serves the traced standalone server. `next build` still works for CI.
+  output: 'standalone',
   async headers() {
     return [
       {
@@ -38,9 +40,19 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  serverExternalPackages: ['@prisma/client', 'prisma'],
+  serverExternalPackages: [
+    '@prisma/client',
+    'prisma',
+    '@prisma/adapter-neon',
+    '@neondatabase/serverless',
+    'ws',
+  ],
   outputFileTracingIncludes: {
-    '/*': ['./node_modules/.prisma/client/**/*', './node_modules/@prisma/client/**/*'],
+    '/*': [
+      './node_modules/.prisma/client/**/*',
+      './node_modules/@prisma/client/**/*',
+      './node_modules/@prisma/engines/**/*',
+    ],
   },
   images: {
     remotePatterns: [

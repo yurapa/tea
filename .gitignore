@@ -19,6 +19,8 @@
 
 # production
 /build
+/release
+*.tar.gz
 
 # misc
 .DS_Store

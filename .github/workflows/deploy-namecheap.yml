@@ -1,0 +1,237 @@
+name: Deploy Namecheap
+
+on:
+  push:
+    branches:
+      - main
+      - dev # TEMP: remove before release
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-namecheap
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    environment: namecheap
+
+    env:
+      APP_HOST: 198.177.120.99
+      APP_DOMAIN: teavibe.online
+      RELEASE_SHA: ${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run code:lint
+
+      - run: npm run code:type-check
+
+      - name: Build
+        env:
+          NEXT_PUBLIC_GTM_ID: ${{ vars.NEXT_PUBLIC_GTM_ID }}
+          NEXT_PUBLIC_SERVER_URL: ${{ vars.NEXT_PUBLIC_SERVER_URL }}
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_APP_NAME: ${{ vars.NEXT_PUBLIC_APP_NAME }}
+          NEXT_PUBLIC_APP_DESCRIPTION: ${{ vars.NEXT_PUBLIC_APP_DESCRIPTION }}
+        run: npm run build
+
+      - name: Assemble release
+        run: |
+          set -euo pipefail
+          rm -rf release
+          mkdir -p release
+          cp -a .next/standalone/. release/
+          mkdir -p release/.next
+          cp -a .next/static release/.next/static
+          cp -a public release/public
+          mv release/server.js release/next-server.js
+          cp deploy/passenger-server.cjs release/server.js
+          test -n "$(find release -name 'libquery_engine-rhel-openssl-1.1.x*' -o -name 'schema-engine-rhel-openssl-1.1.x*' | head -n 1)"
+          tar -C release -czf "tea-${RELEASE_SHA}.tar.gz" .
+          echo "Release archive ready"
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Upload and activate release
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -euo pipefail
+          SSH=(ssh -p "$SSH_PORT" -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o IdentitiesOnly=yes)
+          SCP=(scp -P "$SSH_PORT" -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o IdentitiesOnly=yes)
+
+          "${SSH[@]}" "$SSH_USER@$SSH_HOST" "mkdir -p \"\$HOME/apps/tea/releases/$RELEASE_SHA\" \"\$HOME/apps/tea/shared\""
+          "${SCP[@]}" "tea-${RELEASE_SHA}.tar.gz" "$SSH_USER@$SSH_HOST:apps/tea/releases/${RELEASE_SHA}.tar.gz"
+
+          "${SSH[@]}" "$SSH_USER@$SSH_HOST" bash -s -- "$RELEASE_SHA" <<'REMOTE'
+          set -euo pipefail
+          sha="$1"
+          app="$HOME/apps/tea"
+          release="$app/releases/$sha"
+          archive="$app/releases/$sha.tar.gz"
+          current="$app/current"
+          shared_env="$app/shared/.env"
+
+          tar -xzf "$archive" -C "$release"
+          rm -f "$archive"
+
+          if [ -f "$shared_env" ]; then
+            ln -sfn "$shared_env" "$release/.env"
+            echo "Linked shared runtime env"
+          else
+            echo "Missing $shared_env"
+            exit 1
+          fi
+
+          previous=""
+          if [ -L "$current" ]; then
+            previous="$(readlink -f "$current" || true)"
+          elif [ -e "$current" ]; then
+            # cPanel created current as a real directory. Keep it for a manual rollback.
+            if [ -e "$app/current.cpanel-orig" ]; then
+              echo "current.cpanel-orig already exists; refusing to overwrite it"
+              exit 1
+            fi
+            mv "$current" "$app/current.cpanel-orig"
+            previous="$app/current.cpanel-orig"
+            echo "Moved the original cPanel app directory to current.cpanel-orig"
+          fi
+
+          printf '%s\n' "$previous" > "$app/releases/$sha.previous"
+
+          ln -sfn "$release" "$app/current.tmp"
+          mv -T "$app/current.tmp" "$current"
+
+          mkdir -p "$current/tmp"
+          touch "$current/tmp/restart.txt"
+          echo "Activated release $sha"
+          REMOTE
+
+      - name: Health check
+        id: health
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -euo pipefail
+          ok=0
+          product_path=""
+          for attempt in $(seq 1 12); do
+            ok=1
+            home_html="$(curl -kfsS --resolve "${APP_DOMAIN}:443:${APP_HOST}" "https://${APP_DOMAIN}/" || true)"
+            if [ -z "$product_path" ]; then
+              product_path="$(printf '%s' "$home_html" | grep -oE '/product/[A-Za-z0-9._-]+' | head -n 1 || true)"
+            fi
+            if [ -z "$product_path" ]; then
+              echo "attempt ${attempt}: home page has no product link"
+              ok=0
+            fi
+            if printf '%s' "$home_html" | grep -q 'data-db-unavailable'; then
+              echo "attempt ${attempt}: home page rendered the catalog unavailable fallback"
+              ok=0
+            fi
+
+            paths="/ /uk /cart /sign-in"
+            if [ -n "$product_path" ]; then
+              paths="$paths $product_path"
+            fi
+
+            for path in $paths; do
+              https_code="$(curl -k -o /dev/null -w '%{http_code}' --resolve "${APP_DOMAIN}:443:${APP_HOST}" "https://${APP_DOMAIN}${path}" || true)"
+              echo "attempt ${attempt}: https ${path} -> ${https_code}"
+              if [ "$https_code" != "200" ]; then
+                ok=0
+              fi
+            done
+
+            if [ "$ok" = "1" ]; then
+              break
+            fi
+            sleep 5
+          done
+
+          echo "TLS certificate presented for ${APP_DOMAIN}:"
+          echo | openssl s_client -connect "${APP_HOST}:443" -servername "${APP_DOMAIN}" 2>/dev/null \
+            | openssl x509 -noout -subject -issuer -dates -ext subjectAltName || true
+
+          if [ "$ok" = "1" ]; then
+            echo "Health check passed"
+            exit 0
+          fi
+
+          echo "Health check failed; rolling back"
+          ssh -p "$SSH_PORT" -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o IdentitiesOnly=yes \
+            "$SSH_USER@$SSH_HOST" bash -s -- "$RELEASE_SHA" <<'REMOTE'
+          set -euo pipefail
+          sha="$1"
+          app="$HOME/apps/tea"
+          previous_file="$app/releases/$sha.previous"
+          previous=""
+          if [ -f "$previous_file" ]; then
+            previous="$(cat "$previous_file")"
+          fi
+          if [ -z "$previous" ] || [ ! -e "$previous" ]; then
+            echo "No previous release to restore"
+            exit 1
+          fi
+          ln -sfn "$previous" "$app/current.tmp"
+          mv -T "$app/current.tmp" "$app/current"
+          mkdir -p "$app/current/tmp"
+          touch "$app/current/tmp/restart.txt"
+          echo "Rolled back to previous release"
+          REMOTE
+          exit 1
+
+      - name: Prune old releases
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -p "$SSH_PORT" -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o IdentitiesOnly=yes \
+            "$SSH_USER@$SSH_HOST" bash -s <<'REMOTE'
+          set -euo pipefail
+          releases="$HOME/apps/tea/releases"
+          current="$(readlink -f "$HOME/apps/tea/current" || true)"
+          # Keep the three newest release directories. Never delete the live target.
+          mapfile -t dirs < <(find "$releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -nr | awk '{print $2}')
+          kept=0
+          for dir in "${dirs[@]}"; do
+            kept=$((kept + 1))
+            if [ "$kept" -le 3 ]; then
+              continue
+            fi
+            if [ "$dir" = "$current" ]; then
+              continue
+            fi
+            rm -rf "$dir" "$dir.previous"
+            echo "Removed old release $(basename "$dir")"
+          done
+          REMOTE
